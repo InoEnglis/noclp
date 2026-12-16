@@ -1,0 +1,841 @@
+{% extends "chat_base.html" %}
+
+{% block title %}NoClip · {{ convo.user_one.username }} &amp; {{ convo.user_two.username }}{% endblock %}
+
+{% block extra_head %}
+  <style>
+    :root { --rank-w: 260px; --cmt-w: 280px; --gutter: 2.5rem; }
+
+    /* --- PAGE FRAME --- */
+    html, body { height: 100vh; overflow: hidden; }
+    body { display: flex; flex-direction: column; }
+    main { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+
+    /* --- THREE COLUMNS --- */
+    .layout { flex: 1; display: flex; min-height: 0; overflow: hidden; }
+    .cmt-col, .chat-col, .rank-col { box-sizing: border-box; min-height: 0; }
+
+    .chat-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+    .rank-col {
+      width: var(--rank-w);
+      flex-shrink: 0;
+      overflow-y: auto;
+      background: transparent;
+      border-left: 1px solid rgba(255, 255, 255, 0.05);
+      padding: 2.5rem 2.5rem 2.5rem 1.75rem;
+    }
+
+ 
+    footer {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.6rem;
+      flex-shrink: 0;
+      border-top: 1px solid var(--border);
+      padding: 1.1rem calc(var(--rank-w) + var(--gutter)) 1rem calc(var(--cmt-w) + var(--gutter)) !important;
+    }
+    footer:not(:has(#send-form)) {
+      padding-top: 0.6rem !important;
+      padding-bottom: 0.6rem !important;
+      min-height: 0 !important;
+      height: auto !important;
+    }
+
+    /* --- HEADER STATUS --- */
+    #status {
+      font-size: .75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-left: 1rem;
+      font-family: monospace;
+      font-weight: 600;
+      transition: color 0.3s ease;
+      color: #a0a0a0;
+    }
+
+    /* --- PERSPECTIVE SWITCHER --- */
+    .persp { display: flex; align-items: center; gap: .5rem; padding: 1rem var(--gutter) 0; }
+    .persp-label {
+      font-size: .7rem;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      color: var(--text-muted);
+      margin-right: .5rem;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .persp-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: .45rem 1rem;
+      background: transparent;
+      border: 1px solid #2e2e2e;
+      border-radius: 3px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: .9rem;
+      line-height: 1.2;
+      cursor: pointer;
+      transition: border-color .2s;
+    }
+    .persp-chip:hover { border-color: #5a5a5a; }
+    .persp-chip.active { border-color: #ffffff; }
+    .persp-note {
+      display: none;
+      margin-left: auto;
+      font-size: .7rem;
+      color: #eab308;
+      letter-spacing: .05em;
+      white-space: nowrap;
+    }
+    .persp-on .persp-note { display: block; }
+    .persp-on #send-form { opacity: .3; pointer-events: none; }
+
+    /* --- MESSAGE LOG --- */
+    #log {
+      flex: 1;
+      overflow-y: auto;
+      list-style: none;
+      margin: 0;
+      padding: 2rem var(--gutter);
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      scrollbar-width: thin;
+      scrollbar-color: #2a2a2a transparent;
+    }
+    #log::-webkit-scrollbar { width: 6px; }
+    #log::-webkit-scrollbar-track { background: transparent; }
+    #log::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 3px; }
+    #log::-webkit-scrollbar-thumb:hover { background: #3a3a3a; }
+
+    #log li {
+      margin: 0;
+      max-width: 75%;
+      padding: .75rem 1rem;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      width: fit-content;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      border-bottom-left-radius: 4px;
+      animation: pop .18s ease-out;
+    }
+    #log li.me {
+      margin-left: auto;
+      background: #222;
+      border-color: #333;
+      border-bottom-left-radius: 16px;
+      border-bottom-right-radius: 4px;
+    }
+    @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+    .who { font-size: .7rem; opacity: .5; margin-bottom: .3rem; font-weight: 600; letter-spacing: 0.03em; }
+
+    /* --- LIVE DRAFTS --- */
+    #drafts { padding: 0 var(--gutter) 1rem; }
+    .draft {
+      margin: .25rem 0;
+      padding: .6rem .8rem;
+      border: 1px dashed #444;
+      border-radius: 12px;
+      max-width: 75%;
+      width: fit-content;
+      opacity: 0.6;
+    }
+    .draft[hidden] { display: none; }
+    .draft .text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 6rem; overflow-y: auto; font-size: 0.9rem; }
+    .draft .text::after { content: "▍"; opacity: .6; animation: blink 1s steps(2) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* --- MAIN CHAT INPUT: big pill + round send button --- */
+    #send-form {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      margin: 0;
+      padding: 0.3rem;
+      box-sizing: border-box;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      transition: border-color .2s, box-shadow .2s, opacity .2s;
+    }
+    #send-form:focus-within { border-color: var(--text-muted); box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.04); }
+    #send-form input {
+      flex: 1;
+      min-width: 0;
+      padding: 0.8rem 1.25rem;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 1rem;
+      font-family: inherit;
+    }
+    #send-form input:focus { outline: none; }
+    #send-form button {
+      flex-shrink: 0;
+      width: 2.6rem;
+      height: 2.6rem;
+      display: grid;
+      place-items: center;
+      border: none;
+      border-radius: 50%;
+      background: #1c1c1c;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: background .2s, color .2s, transform .15s;
+    }
+    #send-form button svg { width: 1.1rem; height: 1.1rem; }
+    #send-form input:not(:placeholder-shown) ~ button { background: var(--text); color: #000; }
+    #send-form button:hover { transform: scale(1.06); }
+    #send-form button:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+    #error { color: #ff4444; font-size: .85rem; min-height: 1.1em; padding-left: 0.5rem; }
+    .note { opacity: .4; font-size: .72rem; text-align: center; letter-spacing: 0.02em; }
+
+    /* --- COMMENTS --- */
+    .cmt-col {
+      width: var(--cmt-w);
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 2.5rem 1.75rem 1.5rem var(--gutter);
+      border-right: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .cmt-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      margin: 0 0 1.5rem;
+    }
+    #comments {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      list-style: none;
+      margin: 0;
+      padding: 0 0.5rem 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      scrollbar-width: thin;
+      scrollbar-color: #2a2a2a transparent;
+    }
+    #comments::-webkit-scrollbar { width: 6px; }
+    #comments::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 3px; }
+    #comments:empty::before {
+      content: "No comments yet. Be the first.";
+      font-size: .8rem;
+      color: var(--text-muted);
+      opacity: .6;
+    }
+    .cmt-item { animation: pop .2s ease-out; }
+    .cmt-who { font-size: .7rem; color: var(--text-muted); margin-bottom: .25rem; font-weight: 600; letter-spacing: .02em; }
+    .cmt-body { font-size: .88rem; line-height: 1.45; overflow-wrap: anywhere; }
+    .cmt-off { font-size: .8rem; color: var(--text-muted); line-height: 1.5; }
+
+    .cmt-actions { display: flex; gap: .9rem; margin-top: .35rem; opacity: 0; transition: opacity .2s; }
+    .cmt-item:hover .cmt-actions, .cmt-item:focus-within .cmt-actions { opacity: 1; }
+    @media (hover: none) { .cmt-actions { opacity: 1; } }
+    .cmt-act {
+      background: none; border: none; padding: 0; font: inherit;
+      font-size: .68rem; text-transform: uppercase; letter-spacing: .08em;
+      color: var(--text-muted); cursor: pointer; transition: color .2s;
+    }
+    .cmt-act:hover { color: var(--text); }
+    .cmt-act:disabled { opacity: .5; cursor: default; }
+
+    /* comment input: flat underline + text "Post" (deliberately unlike the chat pill) */
+    #comment-form {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      margin-top: 1.25rem;
+      border-bottom: 1px solid var(--border);
+      transition: border-color .2s;
+    }
+    #comment-form:focus-within { border-bottom-color: var(--text-muted); }
+    #comment-form input {
+      flex: 1;
+      min-width: 0;
+      padding: .7rem 0;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: .85rem;
+    }
+    #comment-form input:focus { outline: none; }
+    #comment-form input::placeholder { color: var(--text-muted); opacity: .7; }
+    #cmt-count { font-family: monospace; font-size: .65rem; color: var(--text-muted); opacity: 0; transition: opacity .2s; }
+    #cmt-count.show { opacity: .8; }
+    #comment-form button {
+      background: none;
+      border: none;
+      padding: 0;
+      font-family: inherit;
+      font-size: .7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: color .2s;
+    }
+    #comment-form button:hover { color: var(--text); }
+    #comment-error { color: #ff4444; font-size: .75rem; min-height: 1em; margin-top: .4rem; }
+    .cmt-login { margin-top: 1.25rem; font-size: .8rem; color: var(--text-muted); }
+
+    /* --- NARROW SCREENS: chat, then comments, then ranking --- */
+    @media (max-width: 860px) {
+      .layout { flex-direction: column; overflow-y: auto; }
+      .chat-col { order: 1; min-height: 50vh; }
+      .cmt-col {
+        order: 2; width: auto; max-height: 35vh;
+        padding: 1.25rem; border-right: none; border-top: 1px solid var(--border);
+      }
+      .rank-col {
+        order: 3; width: auto; max-height: 30vh;
+        border-left: none; border-top: 1px solid var(--border); padding: 1.5rem;
+      }
+      .persp { padding: 1rem 1.25rem 0; flex-wrap: wrap; }
+      #log { padding: 1.25rem; }
+      #drafts { padding: 0 1.25rem .75rem; }
+      footer { padding: 1rem 1.25rem !important; }
+    }
+  </style>
+{% endblock %}
+
+{% block header_content %}
+  <div style="display: flex; align-items: center; margin-left: 1.5rem;">
+    <span style="font-size: 0.9rem;">
+      <a href="{% url 'profile-detail' convo.user_one.username %}" style="text-decoration: none; color: var(--text-muted); transition: color 0.2s;" onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--text-muted)'">{{ convo.user_one.username }}</a>
+      <span style="opacity: 0.3; margin: 0 0.5rem;">&harr;</span>
+      <a href="{% url 'profile-detail' convo.user_two.username %}" style="text-decoration: none; color: var(--text-muted); transition: color 0.2s;" onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--text-muted)'">{{ convo.user_two.username }}</a>
+    </span>
+  </div>
+  <span id="status">connecting…</span>
+{% endblock %}
+
+{% block content %}
+  <div class="layout">
+
+    <aside class="cmt-col">
+      <h2 class="cmt-title">Comments</h2>
+      {% if comments_on %}
+        <ul id="comments"></ul>
+        {% if user.is_authenticated %}
+          <form id="comment-form" autocomplete="off">
+            <input name="body" maxlength="300" placeholder="Add a comment…">
+            <span id="cmt-count">0/300</span>
+            <button type="submit">Post</button>
+          </form>
+          <div id="comment-error"></div>
+        {% else %}
+          <p class="cmt-login">Log in to comment.</p>
+        {% endif %}
+      {% else %}
+        <p class="cmt-off">Comments are turned off for this chat.</p>
+      {% endif %}
+    </aside>
+
+    <section class="chat-col">
+      <div class="persp" id="persp">
+        <span class="persp-label">View as</span>
+        {% if not can_send %}
+          <button type="button" class="persp-chip" data-user="">Spectator</button>
+        {% endif %}
+        {% for p in people %}
+          <button type="button" class="persp-chip" data-user="{{ p.username }}">{{ p.username }}</button>
+        {% endfor %}
+        <span class="persp-note">Read-only view</span>
+      </div>
+
+      <ul id="log"></ul>
+
+      <div id="drafts">
+        {% for p in people %}
+          <div class="draft" id="draft-{{ p.cid }}" hidden>
+            <div class="who">{{ p.username }} is typing…</div>
+            <div class="text"></div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <aside class="rank-col">
+      {% include "chat/ranking.html" with rk_limit=10 %}
+    </aside>
+
+  </div>
+{% endblock %}
+
+{% block footer_content %}
+  {% if can_send %}
+    <form id="send-form" autocomplete="off">
+      <input name="body" maxlength="1000" placeholder="Message…" autofocus>
+      <button type="submit" aria-label="Send">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19V5M5 12l7-7 7 7"/>
+        </svg>
+      </button>
+    </form>
+    <div id="error"></div>
+    {% if typing_mode == "off" %}
+      <span class="note">Nobody sees your typing, only messages once you send them.</span>
+    {% elif typing_mode == "delayed" %}
+      <span class="note">Your typing appears after you pause for 2 seconds.</span>
+    {% else %}
+      <span class="note">Everything you type is shown live. Be careful what you delete!</span>
+    {% endif %}
+  {% elif user.is_authenticated %}
+    <span class="note">You're watching live. Only the two participants can send messages.</span>
+  {% else %}
+    <span class="note">You're watching live. Log in to chat if you're one of the participants.</span>
+  {% endif %}
+{% endblock %}
+
+{% block extra_body %}
+  {{ config|json_script:"config" }}
+  <script src="https://cdn.ably.com/lib/ably.min-3.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const config = JSON.parse(document.getElementById("config").textContent);
+      const convoId = config.convoId;
+      const statusEl = document.getElementById("status");
+      const logEl = document.getElementById("log");
+
+      const seen = new Set();
+      let lastId = 0;
+      let loaded = false;
+      const buffer = [];
+
+      function getCookie(name) {
+        const hit = document.cookie.split("; ").find((c) => c.startsWith(name + "="));
+        return hit ? decodeURIComponent(hit.split("=")[1]) : "";
+      }
+
+      function isNearBottom() {
+        return logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 100;
+      }
+
+      // ---------- PERSPECTIVE STATE ----------
+      let perspective = null; // username being viewed as, or null = myself / spectator
+
+      function viewerName() { return perspective || config.me; }
+      function viewerCid() {
+        if (perspective) {
+          const p = config.people.find((x) => x.username === perspective);
+          return p ? p.cid : null;
+        }
+        return config.myClientId;
+      }
+
+      function addMessage(msg) {
+        if (seen.has(msg.id)) return;
+        seen.add(msg.id);
+        lastId = Math.max(lastId, msg.id);
+        const stick = isNearBottom() || !loaded;
+
+        const li = document.createElement("li");
+        li.dataset.sender = msg.sender;
+        if (msg.sender === viewerName()) li.className = "me";
+
+        const bubbleColor = msg.sender_color || "#2a2a2a";
+        li.style.background = bubbleColor;
+        li.style.borderColor = bubbleColor;
+
+        const who = document.createElement("div");
+        who.className = "who";
+        who.textContent = msg.sender + " · " + new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        const text = document.createElement("div");
+        text.textContent = msg.body;
+        text.style.lineHeight = "1.4";
+        text.style.fontSize = "0.95rem";
+
+        li.append(who, text);
+        logEl.appendChild(li);
+
+        if (stick) logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      async function fetchMessages(query) {
+        const r = await fetch(`/api/chat/conversations/${convoId}/messages/${query}`);
+        if (!r.ok) throw new Error("history request failed: " + r.status);
+        return r.json();
+      }
+
+      const drafts = {};
+      config.people.forEach((p) => {
+        const el = document.getElementById("draft-" + p.cid);
+        if (el) drafts[p.cid] = { el, textEl: el.querySelector(".text"), username: p.username, seen: 0 };
+      });
+
+      function hideDraft(d) {
+        d.el.hidden = true;
+        d.textEl.textContent = "";
+        d.seen = 0;
+      }
+
+      function showDraft(cid, text) {
+        const d = drafts[cid];
+        if (!d || cid === viewerCid()) return;
+        if (!text) { hideDraft(d); return; }
+        const stick = isNearBottom();
+        d.textEl.textContent = text;
+        d.el.hidden = false;
+        d.seen = Date.now();
+        if (stick) logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      function clearDraftOf(username) {
+        Object.values(drafts).forEach((d) => { if (d.username === username) hideDraft(d); });
+      }
+
+      setInterval(() => {
+        Object.values(drafts).forEach((d) => {
+          if (d.seen && Date.now() - d.seen > 10000) hideDraft(d);
+        });
+      }, 1000);
+
+      // ---------- PERSPECTIVE SWITCHER ----------
+      const perspBar = document.getElementById("persp");
+
+      function applyPerspective(name) {
+        perspective = config.people.some((p) => p.username === name) ? name : null;
+        const cur = viewerName() || "";
+        const away = !!perspective && perspective !== config.me;
+
+        document.body.classList.toggle("persp-on", away);
+        perspBar.querySelectorAll(".persp-chip").forEach((c) =>
+          c.classList.toggle("active", c.dataset.user === cur)
+        );
+
+        logEl.querySelectorAll("li").forEach((li) =>
+          li.classList.toggle("me", li.dataset.sender === viewerName())
+        );
+
+        const own = drafts[viewerCid()];
+        if (own) hideDraft(own);
+
+        const u = new URL(location.href);
+        if (away) u.searchParams.set("as", perspective);
+        else u.searchParams.delete("as");
+        history.replaceState(null, "", u);
+
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      perspBar.addEventListener("click", (e) => {
+        const chip = e.target.closest(".persp-chip");
+        if (chip) applyPerspective(chip.dataset.user);
+      });
+      applyPerspective(new URLSearchParams(location.search).get("as"));
+
+      // ---------- ABLY ----------
+      const ably = AblyPubSub.createClient({
+        echoMessages: true,
+        authCallback: async (tokenParams, callback) => {
+          try {
+            const r = await fetch("/api/realtime/token/?c=" + encodeURIComponent(convoId));
+            if (!r.ok) throw new Error("token request failed: " + r.status);
+            const { token } = await r.json();
+            callback(null, token);
+          } catch (e) {
+            callback(e, null);
+          }
+        },
+      });
+
+      ably.connection.once("connected", () => {
+        if (config.canSend) return;
+        const liveChannel = ably.channels.get("live:" + convoId);
+        liveChannel.presence.enter().catch((e) => console.error("presence enter failed", e));
+      });
+
+      window.addEventListener("pagehide", () => {
+        try { ably.close(); } catch (e) {}
+      });
+
+      ably.connection.on(async (change) => {
+        statusEl.textContent = change.current;
+        if (change.current === "connected") {
+          statusEl.style.color = "#22c55e";
+          statusEl.style.opacity = "1";
+        } else {
+          statusEl.style.color = "";
+          statusEl.style.opacity = "0.5";
+        }
+
+        if (change.current === "connected" && loaded) {
+          try { (await fetchMessages("?after=" + lastId)).forEach(addMessage); }
+          catch (e) { console.error(e); }
+        }
+      });
+
+      const liveChannel = ably.channels.get("live:" + convoId);
+      liveChannel.subscribe("draft", (m) => {
+        const text = m.data && typeof m.data.text === "string" ? m.data.text.slice(0, 1000) : "";
+        showDraft(m.clientId, text);
+      });
+
+      (async () => {
+        const channel = ably.channels.get("chat:" + convoId);
+
+        channel.subscribe("message", (m) => {
+          if (loaded) { addMessage(m.data); clearDraftOf(m.data.sender); }
+          else buffer.push(m.data);
+        });
+        try { await channel.attach(); } catch (e) { console.error(e); }
+
+        try { (await fetchMessages("?limit=100")).forEach(addMessage); }
+        catch (e) { console.error(e); }
+
+        buffer.forEach(addMessage);
+        buffer.length = 0;
+        loaded = true;
+        logEl.scrollTop = logEl.scrollHeight;
+      })();
+
+      // ---------- SEND FORM + TYPING MODES ----------
+      const form = document.getElementById("send-form");
+      if (form) {
+        const errorEl = document.getElementById("error");
+        const input = form.elements.body;
+        const button = form.querySelector("button");
+
+        const mode = config.typingMode;   // "live" | "delayed" | "off"
+        let lastSent = "";
+        let scheduled = false;
+        let delayTimer = null;
+
+        function publishDraft(force) {
+          if (mode === "off") return;
+          const text = input.value.slice(0, 1000);
+          if (!force && text === lastSent) return;
+          lastSent = text;
+          liveChannel.publish("draft", { text }).catch(() => {});
+        }
+
+        input.addEventListener("input", () => {
+          if (mode === "off") return;
+
+          if (mode === "delayed") {
+            // typing again hides the old preview; it reappears after a 2s pause
+            if (lastSent) {
+              lastSent = "";
+              liveChannel.publish("draft", { text: "" }).catch(() => {});
+            }
+            clearTimeout(delayTimer);
+            delayTimer = setTimeout(() => publishDraft(false), 2000);
+            return;
+          }
+
+          if (scheduled) return;
+          scheduled = true;
+          setTimeout(() => { scheduled = false; publishDraft(false); }, 120);
+        });
+
+        // keep an already-visible preview alive (viewers hide drafts after 10s of silence)
+        setInterval(() => {
+          if (!input.value) return;
+          if (mode === "live" || (mode === "delayed" && lastSent)) publishDraft(true);
+        }, 4000);
+
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const body = input.value.trim();
+          if (!body) return;
+          button.disabled = true;
+          errorEl.textContent = "";
+          try {
+            const r = await fetch(`/api/chat/conversations/${convoId}/messages/`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": getCookie("csrftoken"),
+              },
+              body: JSON.stringify({ body }),
+            });
+            if (r.ok) {
+              input.value = "";
+              clearTimeout(delayTimer);
+              publishDraft(false);
+              addMessage(await r.json());
+            } else if (r.status === 429) {
+              errorEl.textContent = "Slow down a little.";
+            } else if (r.status === 403) {
+              errorEl.textContent = "Not allowed. Try logging in again.";
+            } else {
+              errorEl.textContent = "Couldn't send (error " + r.status + ").";
+            }
+          } catch (err) {
+            errorEl.textContent = "Network error. Try again.";
+          } finally {
+            button.disabled = false;
+            input.focus();
+          }
+        });
+      }
+
+      // ---------- COMMENTS ----------
+      function initComments() {
+        const cmtLog = document.getElementById("comments");
+        const cmtSeen = new Set();
+        let cmtLastId = 0;
+        let cmtLoaded = false;
+        const cmtBuffer = [];
+
+        function actionBtn(label, act) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "cmt-act";
+          b.dataset.act = act;
+          b.textContent = label;
+          return b;
+        }
+
+        function addComment(c) {
+          if (cmtSeen.has(c.id)) return;
+          cmtSeen.add(c.id);
+          cmtLastId = Math.max(cmtLastId, c.id);
+          const stick = !cmtLoaded || cmtLog.scrollHeight - cmtLog.scrollTop - cmtLog.clientHeight < 80;
+
+          const li = document.createElement("li");
+          li.className = "cmt-item";
+          li.dataset.id = c.id;
+          li.dataset.author = c.author;
+
+          const who = document.createElement("div");
+          who.className = "cmt-who";
+          who.textContent = c.author + " · " +
+            new Date(c.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          const body = document.createElement("div");
+          body.className = "cmt-body";
+          body.textContent = c.body;
+          li.append(who, body);
+
+          if (config.canModerate) {
+            const actions = document.createElement("div");
+            actions.className = "cmt-actions";
+            actions.append(actionBtn("Delete", "del"));
+            const byParticipant = config.people.some((p) => p.username === c.author);
+            if (!byParticipant) actions.append(actionBtn("Block", "block"));
+            li.append(actions);
+          }
+
+          cmtLog.appendChild(li);
+          while (cmtLog.children.length > 300) cmtLog.removeChild(cmtLog.firstChild);
+          if (stick) cmtLog.scrollTop = cmtLog.scrollHeight;
+        }
+
+        function removeComment(id) {
+          const li = cmtLog.querySelector('li[data-id="' + id + '"]');
+          if (li) li.remove();
+        }
+
+        async function fetchComments(query) {
+          const r = await fetch(`/api/chat/conversations/${convoId}/comments/${query}`);
+          if (!r.ok) throw new Error("comments request failed: " + r.status);
+          return r.json();
+        }
+
+        const cmtChannel = ably.channels.get("comments:" + convoId);
+        cmtChannel.subscribe("comment", (m) => {
+          if (cmtLoaded) addComment(m.data);
+          else cmtBuffer.push(m.data);
+        });
+        cmtChannel.subscribe("comment_deleted", (m) => removeComment(m.data.id));
+
+        (async () => {
+          try { await cmtChannel.attach(); } catch (e) { console.error(e); }
+          try { (await fetchComments("?limit=100")).forEach(addComment); }
+          catch (e) { console.error(e); }
+          cmtBuffer.forEach(addComment);
+          cmtBuffer.length = 0;
+          cmtLoaded = true;
+          cmtLog.scrollTop = cmtLog.scrollHeight;
+        })();
+
+        // catch up after a reconnect
+        ably.connection.on("connected", async () => {
+          if (!cmtLoaded) return;
+          try { (await fetchComments("?after=" + cmtLastId)).forEach(addComment); }
+          catch (e) { console.error(e); }
+        });
+
+        // moderation: delete / block (buttons only exist for participants)
+        cmtLog.addEventListener("click", async (e) => {
+          const b = e.target.closest(".cmt-act");
+          if (!b) return;
+          const li = b.closest("li");
+          const headers = { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") };
+
+          if (b.dataset.act === "del") {
+            const r = await fetch(`/api/chat/conversations/${convoId}/comments/${li.dataset.id}/`, {
+              method: "DELETE", headers,
+            });
+            if (r.ok || r.status === 404) removeComment(li.dataset.id);
+          } else if (b.dataset.act === "block") {
+            if (!confirm("Block " + li.dataset.author + " from commenting on your chats?")) return;
+            const r = await fetch("/api/chat/blocks/", {
+              method: "POST", headers,
+              body: JSON.stringify({ username: li.dataset.author }),
+            });
+            if (r.ok) { b.textContent = "Blocked"; b.disabled = true; }
+          }
+        });
+
+        const cmtForm = document.getElementById("comment-form");
+        if (cmtForm) {
+          const cmtInput = cmtForm.elements.body;
+          const cmtError = document.getElementById("comment-error");
+          const cmtCount = document.getElementById("cmt-count");
+
+          function updateCount() {
+            const n = cmtInput.value.length;
+            cmtCount.textContent = n + "/300";
+            cmtCount.classList.toggle("show", n >= 200);
+          }
+          cmtInput.addEventListener("input", updateCount);
+
+          cmtForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const body = cmtInput.value.trim();
+            if (!body) return;
+            cmtError.textContent = "";
+            try {
+              const r = await fetch(`/api/chat/conversations/${convoId}/comments/`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
+                body: JSON.stringify({ body }),
+              });
+              if (r.ok) {
+                cmtInput.value = "";
+                updateCount();
+                addComment(await r.json());
+              } else if (r.status === 429) {
+                cmtError.textContent = "Slow down a little.";
+              } else if (r.status === 403) {
+                let msg = "Log in again to comment.";
+                try { msg = (await r.json()).detail || msg; } catch (_) {}
+                cmtError.textContent = msg;
+              } else {
+                cmtError.textContent = "Couldn't send (error " + r.status + ").";
+              }
+            } catch (err) {
+              cmtError.textContent = "Network error.";
+            }
+          });
+        }
+      }
+
+      if (config.commentsOn) initComments();
+    });
+  </script>
+{% endblock %}

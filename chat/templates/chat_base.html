@@ -1,0 +1,100 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}NoClip{% endblock %}</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0a0a0a;
+      --border: #2a2a2a;
+      --text: #ffffff;
+      --text-muted: #a0a0a0;
+      --font: 'Inter', system-ui, sans-serif;
+      color-scheme: dark;
+    }
+    
+    * { box-sizing: border-box; }
+    
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    
+    a { color: var(--text); text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 4px; }
+    
+    header, footer { 
+      padding: 0.8rem 1.5rem; 
+      display: flex; 
+      gap: 0.75rem; 
+      align-items: center; 
+    }
+    header { border-bottom: 1px solid var(--border); }
+    footer { border-top: 1px solid var(--border); margin-top: auto; }
+    
+    .spacer { flex: 1; }
+    
+    button {
+      font-family: inherit;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.4rem 0.8rem;
+      cursor: pointer;
+      border-radius: 0;
+    }
+    button:hover { background: var(--surface); border-color: #444; }
+    
+    form.inline { display: inline; margin: 0; }
+  </style>
+  
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+  <header>
+    <strong>NoClip</strong>
+    <a href="{% url 'home' %}">Home</a>
+    
+    {% block header_content %}{% endblock %}
+    
+    <span class="spacer"></span>
+    {% if user.is_authenticated %}
+      <a href="{% url 'chat-settings' %}?next={{ request.path }}" style="font-size: 0.9rem; color: var(--text-muted); margin-right: 1rem;">
+        Settings
+      </a>
+      
+      <span>{{ user.username }}</span>
+      <form class="inline" method="post" action="{% url 'account_logout' %}">
+        {% csrf_token %}<button type="submit">Log out</button>
+      </form>
+    {% else %}
+      <a href="{% url 'login' %}?next={{ request.path }}">Log in</a>
+    {% endif %}
+  </header>
+
+  <main style="flex: 1; display: flex; flex-direction: column;">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>
+    {% block footer_content %}{% endblock %}
+  </footer>
+
+  {% block extra_body %}{% endblock %}
+</body>
+</html>

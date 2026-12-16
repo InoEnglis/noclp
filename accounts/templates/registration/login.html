@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NoClip · Log in</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 22rem; margin: 4rem auto; padding: 0 1rem; }
+    input { width: 100%; padding: .5rem; margin: .25rem 0 .75rem; box-sizing: border-box; }
+    button { padding: .5rem 1rem; }
+    .err { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h2>Log in to NoClip</h2>
+  <p>Everything you say here is public.</p>
+  <form method="post">
+    {% csrf_token %}
+    {% if form.errors %}<p class="err">Wrong username or password.</p>{% endif %}
+    <label>Username <input name="username" autofocus autocomplete="username"></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password"></label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit">Log in</button>
+  </form>
+</body>
+</html>

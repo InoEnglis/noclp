@@ -1,0 +1,35 @@
+{% extends "auth_base.html" %}
+{% load i18n %}
+
+{% block title %}Redirecting · NOCLIP{% endblock %}
+
+{% block nav_links %}{% endblock %}
+
+{% block content %}
+<div class="auth-shell" style="min-height: 100vh; display: flex; align-items: center; justify-content: center;">
+    <div style="width:100%; max-width:400px; padding: 1rem;">
+        
+        <h1 class="text-center" style="font-size:2.5rem; font-weight:700; letter-spacing:-0.04em; margin-bottom:0.5rem; font-family: Georgia, serif;">
+            Redirecting.
+        </h1>
+        <p class="text-center text-muted" style="margin-bottom:2.5rem;font-size:0.95rem;">
+            You are about to sign in using your <strong>{{ provider.name }}</strong> account.
+        </p>
+
+        <form method="post" action="{% url 'socialaccount_login' %}">
+            {% csrf_token %}
+            
+            <!-- Submit -->
+            <button type="submit" class="btn btn-primary btn-block" style="border-radius: 0; padding: 1rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.85rem;">
+                Continue to {{ provider.name }}
+            </button>
+        </form>
+
+        <p class="text-center text-muted" style="margin-top:2.5rem;font-size:0.85rem;">
+            <a href="{% url 'account_login' %}" style="color:#ffffff;text-decoration:underline;text-underline-offset:4px;">
+                Cancel and return to login
+            </a>
+        </p>
+    </div>
+</div>
+{% endblock %}

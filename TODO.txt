@@ -1,0 +1,82 @@
+====================================================================
+LIVE TEXT-STREAM CHAT & COMMENTS — UPDATED TODO CHECKLIST
+====================================================================
+
+[PHASE 1: CORE CHAT & COLOR CODING]
+1. Color Coding for Multiple Users
+   - Map user IDs deterministically to a curated dark-mode color palette
+     so users retain consistent colors across reloads.
+   - Verify high text contrast against the dark background.
+   - Group consecutive messages from the same sender (within 1-2 mins)
+     so name/color badges only appear on the first message in a burst.
+
+2. Fix Format of 1v1 Chat
+   - Establish clean alignment, compact spacing, and clear visual
+     distinction between sender and recipient without bulky card borders.
+
+3. Fix Format of Multiple Users in a Chat
+   - Use compact, high-density row formatting with inline color-coded
+     usernames, timestamps, and clean text wrapping.
+
+4. Single-User "Focus Mode" (User Perspective Filter)
+   - Allow clicking a username to filter the chat down to that user's
+     perspective (their messages + direct replies/mentions).
+   - Add a clear top banner/pill showing whose perspective is active
+     with a 1-click "Exit Focus" button.
+   - Show a subtle counter badge if new messages arrive from others
+     while Focus Mode is active.
+
+
+[PHASE 2: LIVESTREAM MODE & COMMENTS]
+5. Define the Stream vs. Comment Layout
+   - Decide between:
+     (A) Main Stage / Host Feed + Fast-Moving Audience Live Chat, OR
+     (B) Unified Live Chat + Inline Message Replies / Comment Drawer.
+   - Keep UI borders minimal (use subtle left accent bars or top pinned
+     strips instead of heavy boxes).
+
+6. Comment & Reply Mechanics
+   - Add a nullable `parent_message_id` (self-referencing FK) and
+     `reply_count` to the Message model before migrating to live DB.
+   - Allow quick inline replies or a compact slide-out comment thread
+     so side conversations don't derail the main live feed.
+
+7. Livestream Scroll & Connection UX
+   - Smart Auto-Scroll: Auto-scroll on new messages only when near the
+     bottom; if scrolled up, pause auto-scroll and show a floating
+     "New messages" pill.
+   - Connection Status: Show a subtle "Reconnecting..." banner if the
+     WebSocket drops, plus clear empty states.
+
+
+[PHASE 3: PRE-LIVE PERFORMANCE & SECURITY]
+8. Pagination & History Loading
+   - Fetch only the latest 30-50 messages on initial join; load older
+     messages via cursor-based pagination on scroll-up.
+
+9. Spam Protection & Input Validation
+   - Add per-user WebSocket rate limiting (throttle rapid message floods).
+   - Enforce max character limits on the backend and sanitize all
+     rendered text to prevent XSS.
+
+10. Unread Tracking
+    - Track `last_read_message_id` or `last_read_at` per user per room
+      instead of per-message read rows to keep DB writes lightweight.
+
+
+[PHASE 4: INFRASTRUCTURE & LIVE DB MIGRATION]
+11. Apply Caching (Redis)
+    - Cache recent room messages and active participant color/role maps.
+    - Define clear TTLs and cache invalidation rules for edited/deleted
+      messages.
+    - Set Redis `maxmemory-policy` (e.g., `allkeys-lru`) so cache spikes
+      never crash the WebSocket channel layer.
+
+12. Optimize & Migrate to Live DB
+    - Add composite indexes on `(room_id, created_at)` and
+      `(user_id, room_id)` before going live.
+    - Configure DB connection pooling (`CONN_MAX_AGE` / PgBouncer) so
+      WebSocket consumers do not exhaust DB connections.
+    - Run a dry-run migration on a staging copy of the live DB and
+      verify automated daily backups are enabled before launch.
+====================================================================

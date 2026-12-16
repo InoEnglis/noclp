@@ -1,0 +1,18 @@
+<li style="border-bottom: 1px solid var(--border);">
+  <a class="row" href="{% url 'chat-page' c.pk %}">
+    <span class="avs">
+      {% include "chat/_avatar.html" with u=c.user_one %}
+      {% include "chat/_avatar.html" with u=c.user_two %}
+    </span>
+    <span class="names">
+      <strong>{{ c.user_one.username }}</strong> &harr; <strong>{{ c.user_two.username }}</strong>
+    </span>
+    <span class="when">
+      {% if c.last_message_at %}
+        {{ c.last_message_at|timesince }} ago
+      {% else %}
+        no messages yet
+      {% endif %}
+    </span>
+  </a>
+</li>

@@ -1,0 +1,440 @@
+{% extends "chat_base.html" %}
+
+{% block title %}Chat Settings · NoClip{% endblock %}
+
+{% block content %}
+<style>
+  /* Base styles */
+  .sec-title { display: block; font-size: .85rem; text-transform: uppercase; letter-spacing: .05em; margin-bottom: .5rem; color: var(--text-muted); }
+  .sec-note { color: var(--text-muted); font-size: .8rem; line-height: 1.5; margin: 0 0 1rem; }
+  .opt-group { display: grid; gap: .6rem; margin-bottom: 2rem; }
+  .opt { position: relative; display: block; cursor: pointer; }
+  .opt input { position: absolute; opacity: 0; pointer-events: none; }
+  .opt-box { display: block; padding: .85rem 1rem; border: 1px solid var(--border); transition: border-color .2s, background .2s; }
+  .opt:hover .opt-box { border-color: var(--text-muted); }
+  .opt input:checked + .opt-box { border-color: var(--text); background: rgba(255,255,255,.04); }
+  .opt input:focus-visible + .opt-box { outline: 1px solid var(--text-muted); outline-offset: 2px; }
+  .opt-label { display: block; font-size: .9rem; }
+  .opt-hint { display: block; font-size: .78rem; color: var(--text-muted); margin-top: .2rem; line-height: 1.4; }
+  .opt-check .opt-box { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  .opt-check .opt-box::after { content: "Off"; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); }
+  .opt-check input:checked + .opt-box::after { content: "On"; color: var(--text); }
+  .flash { padding: .75rem 1rem; margin-bottom: 1.5rem; border: 1px solid var(--border); font-size: .85rem; }
+  .flash.error { border-color: #ff4444; color: #ff4444; }
+  .blk-row { display: flex; justify-content: space-between; align-items: center; padding: .7rem 0; border-bottom: 1px solid var(--border); font-size: .9rem; }
+  .btn-sm { padding: .4rem .9rem; background: transparent; color: var(--text); border: 1px solid #2e2e2e; border-radius: 3px; font-family: inherit; font-size: .8rem; cursor: pointer; }
+  .btn-sm:hover { border-color: #5a5a5a; }
+  .blk-input { flex: 1; padding: .55rem .8rem; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: inherit; font-size: .85rem; }
+
+  /* Layout container */
+  .settings-wrapper {
+    max-width: 900px;
+    margin: 4rem auto;
+    padding: 2rem;
+    border: 1px solid var(--border);
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* Back link */
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-decoration: none;
+    margin-bottom: 2rem;
+    transition: color 0.2s;
+  }
+  .back-link:hover { color: var(--text); }
+
+  /* Header */
+  .settings-header h1 {
+    font-family: Georgia, serif;
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+  }
+  .settings-header p {
+    color: var(--text-muted);
+    margin-bottom: 2rem;
+  }
+
+  /* Grid layout for large screens */
+  .settings-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2.5rem;
+    align-items: start;
+  }
+
+  /* Tab navigation - hidden on large screens */
+  .tab-nav {
+    display: none;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 0.75rem 1rem;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    font-family: inherit;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s, background 0.2s;
+    border-radius: 3px;
+    min-width: 120px;
+    text-align: center;
+  }
+  .tab-btn:hover { border-color: var(--text-muted); color: var(--text); }
+  .tab-btn.active { border-color: var(--text); color: var(--text); background: rgba(255,255,255,.04); }
+
+  /* Tab content panels */
+  .tab-panel {
+    display: block; /* visible by default on large screens */
+  }
+  .tab-panel.hidden-small {
+    /* used only on small screens via JS */
+  }
+
+  /* Color picker row */
+  .color-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .color-swatch {
+    width: 80px;
+    height: 80px;
+    padding: 0;
+    border: 1px solid var(--border);
+    background: transparent;
+    cursor: pointer;
+  }
+  .color-info .hex {
+    font-family: monospace;
+    font-size: 1.1rem;
+  }
+  .color-info .hint {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 0.25rem;
+  }
+
+  /* Mood grid */
+  .mood-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+  }
+  .mood-btn {
+    padding: 0.75rem;
+    background: transparent;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    border: 1px solid;
+    transition: background 0.2s;
+  }
+  .mood-btn:hover { background: rgba(255,255,255,.06); }
+
+  /* Save button */
+  .save-btn {
+    width: 100%;
+    padding: 1rem;
+    background: var(--text);
+    color: var(--bg);
+    border: none;
+    font-weight: 600;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-top: 1rem;
+    border-radius: 3px;
+  }
+
+  /* Blocked users section */
+  .blocked-section {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border);
+  }
+  .block-form {
+    display: flex;
+    gap: .5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  /* Responsive behaviour: below 768px, stack and use tabs */
+  @media (max-width: 768px) {
+    .settings-wrapper {
+      margin: 2rem auto;
+      padding: 1.5rem;
+    }
+    .settings-grid {
+      display: block; /* remove grid */
+    }
+    .tab-nav {
+      display: flex; /* show tabs */
+    }
+    /* hide panels that are not active */
+    .tab-panel {
+      display: none;
+    }
+    .tab-panel.active {
+      display: block;
+    }
+    /* overrides for colour row and mood grid on narrow screens */
+    .color-row {
+      flex-wrap: wrap;
+    }
+    .mood-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .block-form {
+      flex-wrap: wrap;
+    }
+  }
+
+  /* Very small screens: mood grid 2 columns */
+  @media (max-width: 400px) {
+    .mood-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+</style>
+
+<div class="settings-wrapper">
+
+  <!-- Dynamic Back Button -->
+  {% if next_url %}
+    <a href="{{ next_url }}" class="back-link">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
+        <path d="M19 12H5M12 19l-7-7 7-7"/>
+      </svg>
+      Back to Chat
+    </a>
+  {% else %}
+    <a href="{% url 'home' %}" class="back-link">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
+        <path d="M19 12H5M12 19l-7-7 7-7"/>
+      </svg>
+      Back to Home
+    </a>
+  {% endif %}
+
+  <div class="settings-header">
+    <h1>Chat Settings</h1>
+    <p>Customize your chat experience.</p>
+  </div>
+
+  {# Flash messages #}
+  {% for m in messages %}
+    <div class="flash {{ m.tags }}">{{ m }}</div>
+  {% endfor %}
+
+  <!-- Tab navigation (only visible on small screens) -->
+  <div class="tab-nav" role="tablist">
+    <button class="tab-btn active" data-tab="appearance" role="tab" aria-selected="true">Appearance</button>
+    <button class="tab-btn" data-tab="privacy" role="tab" aria-selected="false">Privacy</button>
+    <button class="tab-btn" data-tab="blocked" role="tab" aria-selected="false">Blocked Users</button>
+  </div>
+
+  <!-- Two‑column grid on large screens -->
+  <div class="settings-grid">
+
+    <!-- LEFT COLUMN: Appearance (colour + moods) -->
+    <div class="tab-panel active" id="panel-appearance" data-panel="appearance" role="tabpanel">
+      <!-- Main settings form (only the appearance part) -->
+      <form method="post" id="settings-form-appearance">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save">
+        <input type="hidden" name="form_section" value="appearance">
+
+        <!-- COLOR -->
+        <div style="margin-bottom: 2rem;">
+          <label style="display: block; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1rem;">
+            Your Message Bubble Color
+          </label>
+
+          <div class="color-row">
+            <input
+              type="color"
+              name="chat_bubble_color"
+              id="color-picker"
+              value="{{ profile.chat_bubble_color|default:'#2a2a2a' }}"
+              class="color-swatch"
+            >
+            <div class="color-info">
+              <div class="hex" id="hex-display">{{ profile.chat_bubble_color|default:'#2a2a2a' }}</div>
+              <div class="hint">Click to change</div>
+            </div>
+          </div>
+
+          <!-- Emotion Presets -->
+          <label style="display: block; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1rem;">
+            Or choose a mood
+          </label>
+
+          <div class="mood-grid">
+            <button type="button" onclick="setColor('#ef4444')" style="border-color:#ef4444;color:#ef4444;" class="mood-btn">Angry</button>
+            <button type="button" onclick="setColor('#3b82f6')" style="border-color:#3b82f6;color:#3b82f6;" class="mood-btn">Sad</button>
+            <button type="button" onclick="setColor('#22c55e')" style="border-color:#22c55e;color:#22c55e;" class="mood-btn">Happy</button>
+            <button type="button" onclick="setColor('#eab308')" style="border-color:#eab308;color:#eab308;" class="mood-btn">Excited</button>
+            <button type="button" onclick="setColor('#a855f7')" style="border-color:#a855f7;color:#a855f7;" class="mood-btn">Love</button>
+            <button type="button" onclick="setColor('#f97316')" style="border-color:#f97316;color:#f97316;" class="mood-btn">Confused</button>
+            <button type="button" onclick="setColor('#14b8a6')" style="border-color:#14b8a6;color:#14b8a6;" class="mood-btn">Chill</button>
+            <button type="button" onclick="setColor('#ec4899')" style="border-color:#ec4899;color:#ec4899;" class="mood-btn">Flirty</button>
+            <button type="button" onclick="setColor('#64748b')" style="border-color:#64748b;color:#64748b;" class="mood-btn">Neutral</button>
+          </div>
+        </div>
+
+        <button type="submit" class="save-btn">Save Appearance</button>
+      </form>
+    </div>
+
+    <!-- RIGHT COLUMN (large) / PRIVACY TAB (small): Privacy settings -->
+    <div class="tab-panel" id="panel-privacy" data-panel="privacy" role="tabpanel">
+      <form method="post" id="settings-form-privacy">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save">
+        <input type="hidden" name="form_section" value="privacy">
+
+        <!-- PRIVACY -->
+        <div style="margin-bottom: 2rem;">
+          <span class="sec-title">Typing preview</span>
+          <p class="sec-note">How much of what you type others can see while you write.</p>
+          <div class="opt-group">
+            {% for value, label, hint in typing_choices %}
+              <label class="opt">
+                <input type="radio" name="typing_mode" value="{{ value }}" {% if profile.typing_mode == value %}checked{% endif %}>
+                <span class="opt-box"><span class="opt-label">{{ label }}</span><span class="opt-hint">{{ hint }}</span></span>
+              </label>
+            {% endfor %}
+          </div>
+
+          <span class="sec-title">Who can watch</span>
+          <p class="sec-note">Applies to chats you're in. If the other person picks a stricter option, the stricter one wins.</p>
+          <div class="opt-group">
+            {% for value, label, hint in watch_choices %}
+              <label class="opt">
+                <input type="radio" name="watch_mode" value="{{ value }}" {% if profile.watch_mode == value %}checked{% endif %}>
+                <span class="opt-box"><span class="opt-label">{{ label }}</span><span class="opt-hint">{{ hint }}</span></span>
+              </label>
+            {% endfor %}
+          </div>
+
+          <span class="sec-title">Chat features</span>
+          <div class="opt-group" style="margin-bottom: 0;">
+            <label class="opt opt-check">
+              <input type="checkbox" name="show_in_rankings" {% if profile.show_in_rankings %}checked{% endif %}>
+              <span class="opt-box" style="flex:1">
+                <span>
+                  <span class="opt-label">Show in Live Rankings</span>
+                  <span class="opt-hint">Only public chats are ever ranked. If either of you turns this off, the chat is left out.</span>
+                </span>
+              </span>
+            </label>
+            <label class="opt opt-check">
+              <input type="checkbox" name="allow_comments" {% if profile.allow_comments %}checked{% endif %}>
+              <span class="opt-box" style="flex:1">
+                <span>
+                  <span class="opt-label">Allow comments</span>
+                  <span class="opt-hint">If either of you turns this off, comments are off for the chat.</span>
+                </span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <button type="submit" class="save-btn">Save Privacy</button>
+      </form>
+    </div>
+
+    <!-- BLOCKED USERS (full width on large screens, tab on small) -->
+    <div class="tab-panel" id="panel-blocked" data-panel="blocked" role="tabpanel" style="grid-column: 1 / -1;">
+      <div class="blocked-section" style="margin-top: 0; padding-top: 0; border-top: none;">
+        <span class="sec-title">Blocked users</span>
+        <p class="sec-note">Blocked users can't comment on chats you're in. They can still watch if the chat's visibility allows it.</p>
+
+        <form method="post" class="block-form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="block">
+          <input class="blk-input" name="username" placeholder="Username" autocomplete="off" required>
+          <button type="submit" class="btn-sm">Block</button>
+        </form>
+
+        {% for b in blocked %}
+          <form method="post" class="blk-row">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="unblock">
+            <input type="hidden" name="username" value="{{ b.blocked.username }}">
+            <span>{{ b.blocked.username }}</span>
+            <button type="submit" class="btn-sm">Unblock</button>
+          </form>
+        {% empty %}
+          <p class="sec-note">You haven't blocked anyone.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+  </div><!-- /.settings-grid -->
+</div><!-- /.settings-wrapper -->
+
+<script>
+  // Colour picker sync
+  const picker = document.getElementById('color-picker');
+  const display = document.getElementById('hex-display');
+
+  function setColor(hexCode) {
+    picker.value = hexCode;
+    display.textContent = hexCode;
+  }
+
+  if (picker) {
+    picker.addEventListener('input', () => { display.textContent = picker.value; });
+  }
+
+  // Tab switching (only active on small screens via CSS)
+  (function() {
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.tab-panel');
+
+    // Set initial active panel based on the first tab
+    function activateTab(tabName) {
+      // Update buttons
+      tabButtons.forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+      // Update panels: only toggle 'active' class; CSS media query decides visibility
+      panels.forEach(panel => {
+        panel.classList.toggle('active', panel.dataset.panel === tabName);
+      });
+    }
+
+    tabButtons.forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const tab = e.currentTarget.dataset.tab;
+        activateTab(tab);
+      });
+    });
+
+    // Ensure the appearance tab is active initially
+    // (in case no panel has 'active' class from server-side)
+    const firstPanel = document.querySelector('.tab-panel');
+    if (firstPanel && !document.querySelector('.tab-panel.active')) {
+      const defaultTab = firstPanel.dataset.panel || 'appearance';
+      activateTab(defaultTab);
+    }
+  })();
+</script>
+{% endblock %}

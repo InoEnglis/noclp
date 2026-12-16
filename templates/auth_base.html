@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}My Site{% endblock %}</title>
+
+    <!-- Google Fonts: Inter (monochrome-friendly, clean) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Global black & white theme -->
+    <style>
+        /* ---------- Reset ---------- */
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* ---------- Design tokens ---------- */
+        :root {
+            --bg:           #000000;
+            --surface:      #0a0a0a;
+            --surface-hover:#1a1a1a;
+            --border:       #2a2a2a;
+            --border-hover: #3a3a3a;
+            --text:         #ffffff;
+            --text-muted:   #a0a0a0;
+            --text-faint:   #6a6a6a;
+            --radius:       1rem;
+            --radius-pill:  3rem;
+            --font:         'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+                            Roboto, Helvetica, Arial, sans-serif;
+            --transition:   0.2s ease;
+        }
+
+        /* ---------- Base ---------- */
+        html, body {
+            height: 100%;
+        }
+
+        body {
+            font-family: var(--font);
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* ---------- Layout containers ---------- */
+        .container {
+            width: 100%;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0 1.5rem;
+        }
+
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Centered auth-style content area (used by login etc.) */
+        .auth-shell {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1.5rem;
+        }
+
+        /* ---------- Navbar ---------- */
+        .navbar {
+            border-bottom: 1px solid var(--border);
+            background-color: var(--bg);
+        }
+
+        .navbar .container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 64px;
+        }
+
+        .navbar-brand {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--text);
+            text-decoration: none;
+        }
+
+        .navbar-links {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            list-style: none;
+        }
+
+        .navbar-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: color var(--transition);
+        }
+
+        .navbar-links a:hover {
+            color: var(--text);
+        }
+
+        /* ---------- Buttons (shared) ---------- */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.6rem;
+            padding: 0.75rem 1.5rem;
+            font-family: inherit;
+            font-size: 0.95rem;
+            font-weight: 500;
+            border-radius: var(--radius-pill);
+            border: 1.5px solid var(--border);
+            background: transparent;
+            color: var(--text);
+            cursor: pointer;
+            text-decoration: none;
+            transition: background var(--transition),
+                        border-color var(--transition),
+                        transform 0.1s ease;
+        }
+
+        .btn:hover {
+            background: var(--surface-hover);
+            border-color: var(--border-hover);
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background: var(--text);
+            color: var(--bg);
+            border-color: var(--text);
+        }
+
+        .btn-primary:hover {
+            background: #e5e5e5;
+            border-color: #e5e5e5;
+        }
+
+        .btn-block {
+            width: 100%;
+        }
+
+        /* ---------- Cards ---------- */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 2rem;
+            padding: 2.5rem 2rem;
+            width: 100%;
+            max-width: 440px;
+            transition: border-color var(--transition);
+        }
+
+        .card:hover {
+            border-color: var(--border-hover);
+        }
+
+        /* ---------- Forms ---------- */
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 0.85rem 1.1rem;
+            font-family: inherit;
+            font-size: 0.95rem;
+            color: var(--text);
+            background: var(--bg);
+            border: 1.5px solid var(--border);
+            border-radius: 1rem;
+            outline: none;
+            transition: border-color var(--transition),
+                        background var(--transition);
+        }
+
+        .form-input::placeholder {
+            color: var(--text-faint);
+        }
+
+        .form-input:focus {
+            border-color: var(--text);
+            background: var(--surface);
+        }
+
+        /* ---------- Divider ---------- */
+        .divider {
+            display: flex;
+            align-items: center;
+            text-align: center;
+            color: var(--text-faint);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin: 1.5rem 0;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .divider::before { margin-right: 1rem; }
+        .divider::after  { margin-left: 1rem; }
+
+        /* ---------- Messages ---------- */
+        .messages {
+            list-style: none;
+            width: 100%;
+            max-width: 440px;
+            margin: 0 auto 1.5rem;
+            padding: 0 1.5rem;
+        }
+
+        .messages li {
+            padding: 0.85rem 1.1rem;
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            background: var(--surface);
+            margin-bottom: 0.5rem;
+        }
+
+        .messages li.success { border-color: #ffffff; color: #ffffff; }
+        .messages li.error   { border-color: #ffffff; color: #ffffff; }
+
+        /* ---------- Footer ---------- */
+        .footer {
+            border-top: 1px solid var(--border);
+            padding: 1.5rem 0;
+            text-align: center;
+            font-size: 0.8rem;
+            color: var(--text-faint);
+        }
+
+        /* ---------- Utility ---------- */
+        .text-center { text-align: center; }
+        .text-muted  { color: var(--text-muted); }
+        .mt-1 { margin-top: 0.5rem; }
+        .mt-2 { margin-top: 1rem; }
+        .mt-3 { margin-top: 1.5rem; }
+    </style>
+
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+
+    <!-- ---------- Main content ---------- -->
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- ---------- Footer ---------- -->
+    <footer class="footer">
+        <div class="container">
+            {% block footer %}© {% now "Y" %} MySite. All rights reserved.{% endblock %}
+        </div>
+    </footer>
+
+    {% block extra_body %}{% endblock %}
+</body>
+</html>
