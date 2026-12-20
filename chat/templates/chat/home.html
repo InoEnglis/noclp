@@ -1,16 +1,20 @@
 <title>NoClip</title>
   <style>
     :root { color-scheme: light dark; }
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 0 auto; padding: 0 1rem 3rem; }
     header { display: flex; align-items: center; gap: .75rem; padding: 1rem 0; border-bottom: 1px solid #8884; }
     .spacer { flex: 1; }
+    .nav-link { padding: .35rem .65rem; border: 1px solid #8885; border-radius: .5rem; text-decoration: none; color: inherit; font-size: .9rem; }
+    .nav-link:hover { background: #8882; }
     h2 { margin: 1.75rem 0 .5rem; font-size: 1.05rem; }
     .av { width: 2.2rem; height: 2.2rem; border-radius: 50%; object-fit: cover; display: inline-flex; align-items: center; justify-content: center; background: #8885; font-weight: 600; flex: none; }
     .av.big { width: 4.5rem; height: 4.5rem; font-size: 1.6rem; }
     .avs .av + .av { margin-left: -.6rem; border: 2px solid Canvas; }
     .card { display: flex; gap: 1rem; align-items: center; padding: 1rem; border: 1px solid #8884; border-radius: .75rem; text-decoration: none; color: inherit; }
     .card:hover { background: #8882; }
+    .card + .card { margin-top: .6rem; }
+    .shop-badge { font-family: monospace; font-size: .8rem; padding: .25rem .55rem; border-radius: 999px; border: 1px solid #8885; opacity: .9; }
     .inline-form { display: flex; gap: .5rem; }
     .inline-form input[type=text] { flex: 1; padding: .5rem; }
     ul.list { list-style: none; margin: 0; padding: 0; }
@@ -31,6 +35,7 @@
     <strong>NoClip</strong>
     <span class="note">everything here is public</span>
     <span class="spacer"></span>
+    <a class="nav-link" href="{% url 'shop-page' %}">Shop</a>
     <form class="inline" method="post" action="{% url 'account_logout' %}">
       {% csrf_token %}<button type="submit">Log out</button>
     </form>
@@ -45,6 +50,14 @@
       <strong>{{ request.user.username }}</strong>
       <div class="note">View or edit your profile</div>
     </div>
+  </a>
+  <a class="card" href="{% url 'shop-page' %}">
+    <div class="av" aria-hidden="true">$</div>
+    <div style="flex:1">
+      <strong>Bubble Shop</strong>
+      <div class="note">Unlock &amp; equip exclusive chat colors with dare points</div>
+    </div>
+    <span class="shop-badge">{{ request.user.wallet.balance|default:0 }} pts</span>
   </a>
 
   <h2>Start a chat</h2>

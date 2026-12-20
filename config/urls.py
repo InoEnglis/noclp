@@ -24,6 +24,8 @@ urlpatterns = [
     path("start/", start_chat, name="start-chat"),
     path("chat/<uuid:pk>/", chat_page, name="chat-page"),
     path("ranking/", ranking_page, name="ranking"),
+    path("shop/", include("shop.urls")),
+    path("api/dares/", include("dares.urls")),
 ]
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

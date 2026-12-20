@@ -1,5 +1,5 @@
 from rest_framework import serializers
-
+from core.utils.moderation import validate_no_bad_content
 from .models import Conversation, Message, Comment
 
 
@@ -21,6 +21,10 @@ class MessageSerializer(serializers.ModelSerializer):
         model = Message
         fields = ["id", "conversation", "sender", "body", "sender_color", "created_at"]
         read_only_fields = ["id", "conversation", "sender", "sender_color", "created_at"]
+        
+    def validate_body(self, value):
+        validate_no_bad_content(value)
+        return value
         
 class CommentSerializer(serializers.ModelSerializer):
     author = serializers.CharField(source="author.username", read_only=True)

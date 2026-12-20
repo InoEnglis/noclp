@@ -26,7 +26,6 @@
       padding: 2.5rem 2.5rem 2.5rem 1.75rem;
     }
 
- 
     footer {
       flex-direction: column;
       align-items: stretch;
@@ -307,6 +306,65 @@
       #drafts { padding: 0 1.25rem .75rem; }
       footer { padding: 1rem 1.25rem !important; }
     }
+
+    .dare-banner {
+      margin: .75rem var(--gutter) 0;
+      padding: .85rem 1rem;
+      background: #141414;
+      border: 1px solid #2e2e2e;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: .65rem;
+      animation: pop .18s ease-out;
+    }
+    .dare-banner[hidden] { display: none; }
+    .dare-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--text-muted);
+    }
+    .dare-badge { color: #6ee7b7; font-weight: 700; }
+    .dare-timer { font-family: monospace; font-size: .8rem; color: var(--text); }
+    .dare-timer.urgent { color: #ef4444; }
+    .dare-prompt { font-size: .95rem; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+    .dare-bar {
+      height: 2px;
+      background: #262626;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .dare-bar-fill {
+      height: 100%;
+      background: #059669;
+      width: 100%;
+      transition: width .1s linear, background-color .2s;
+    }
+    .dare-actions { display: flex; gap: .5rem; justify-content: flex-end; }
+    .dare-btn {
+      padding: .45rem .85rem;
+      border-radius: 6px;
+      font: inherit;
+      font-size: .78rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid #2e2e2e;
+      background: transparent;
+      color: var(--text-muted);
+    }
+    .dare-btn:hover { color: var(--text); border-color: #555; }
+    .dare-btn.primary {
+      background: #059669;
+      border-color: #059669;
+      color: #fff;
+    }
+    .dare-btn.primary:hover { background: #047857; }
+    .dare-btn:disabled { opacity: .5; cursor: not-allowed; }
   </style>
 {% endblock %}
 
@@ -353,6 +411,19 @@
           <button type="button" class="persp-chip" data-user="{{ p.username }}">{{ p.username }}</button>
         {% endfor %}
         <span class="persp-note">Read-only view</span>
+      </div>
+
+      <div id="dare-banner" class="dare-banner" hidden>
+        <div class="dare-top">
+          <span><span class="dare-badge">DARE · +<span id="dare-pts">100</span> PTS</span> · from <strong id="dare-from"></strong></span>
+          <span id="dare-timer" class="dare-timer">30s</span>
+        </div>
+        <div id="dare-prompt" class="dare-prompt"></div>
+        <div class="dare-bar"><div id="dare-bar-fill" class="dare-bar-fill"></div></div>
+        <div id="dare-actions" class="dare-actions" hidden>
+          <button type="button" class="dare-btn" id="dare-decline">Skip</button>
+          <button type="button" class="dare-btn primary" id="dare-accept">Send &amp; Claim +100</button>
+        </div>
       </div>
 
       <ul id="log"></ul>
@@ -419,12 +490,42 @@
         return hit ? decodeURIComponent(hit.split("=")[1]) : "";
       }
 
+      function extractErrorMessage(data, fallback) {
+        if (!data) return fallback;
+        const pick = (val) => {
+          if (typeof val === "string") return val;
+          if (Array.isArray(val)) {
+            for (const item of val) {
+              const found = pick(item);
+              if (found) return found;
+            }
+            return null;
+          }
+          if (val && typeof val === "object") {
+            for (const key of ["detail", "message", "error", "body", "non_field_errors"]) {
+              if (key in val) {
+                const found = pick(val[key]);
+                if (found) return found;
+              }
+            }
+            for (const item of Object.values(val)) {
+              const found = pick(item);
+              if (found) return found;
+            }
+          }
+          return null;
+        };
+        return pick(data) || fallback;
+      }
+
       function isNearBottom() {
         return logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 100;
       }
 
       // ---------- PERSPECTIVE STATE ----------
-      let perspective = null; // username being viewed as, or null = myself / spectator
+      let perspective = null;
+      let activeDare = null;
+      let dareTick = null;
 
       function viewerName() { return perspective || config.me; }
       function viewerCid() {
@@ -512,6 +613,8 @@
         const away = !!perspective && perspective !== config.me;
 
         document.body.classList.toggle("persp-on", away);
+        if (typeof syncDareActions === "function") syncDareActions();
+
         perspBar.querySelectorAll(".persp-chip").forEach((c) =>
           c.classList.toggle("active", c.dataset.user === cur)
         );
@@ -552,9 +655,11 @@
         },
       });
 
+      const liveChannel = ably.channels.get("live:" + convoId);
+      const cmtChannel = ably.channels.get("comments:" + convoId);
+
       ably.connection.once("connected", () => {
         if (config.canSend) return;
-        const liveChannel = ably.channels.get("live:" + convoId);
         liveChannel.presence.enter().catch((e) => console.error("presence enter failed", e));
       });
 
@@ -578,7 +683,6 @@
         }
       });
 
-      const liveChannel = ably.channels.get("live:" + convoId);
       liveChannel.subscribe("draft", (m) => {
         const text = m.data && typeof m.data.text === "string" ? m.data.text.slice(0, 1000) : "";
         showDraft(m.clientId, text);
@@ -626,7 +730,6 @@
           if (mode === "off") return;
 
           if (mode === "delayed") {
-            // typing again hides the old preview; it reappears after a 2s pause
             if (lastSent) {
               lastSent = "";
               liveChannel.publish("draft", { text: "" }).catch(() => {});
@@ -641,7 +744,6 @@
           setTimeout(() => { scheduled = false; publishDraft(false); }, 120);
         });
 
-        // keep an already-visible preview alive (viewers hide drafts after 10s of silence)
         setInterval(() => {
           if (!input.value) return;
           if (mode === "live" || (mode === "delayed" && lastSent)) publishDraft(true);
@@ -670,15 +772,137 @@
             } else if (r.status === 429) {
               errorEl.textContent = "Slow down a little.";
             } else if (r.status === 403) {
-              errorEl.textContent = "Not allowed. Try logging in again.";
+              const fallback = "Not allowed. Try logging in again.";
+              let msg = fallback;
+              try { msg = extractErrorMessage(await r.json(), fallback); } catch (_) {}
+              errorEl.textContent = msg;
             } else {
-              errorEl.textContent = "Couldn't send (error " + r.status + ").";
+              const fallback = "Couldn't send (error " + r.status + ").";
+              let msg = fallback;
+              try { msg = extractErrorMessage(await r.json(), fallback); } catch (_) {}
+              errorEl.textContent = msg;
             }
           } catch (err) {
             errorEl.textContent = "Network error. Try again.";
           } finally {
             button.disabled = false;
             input.focus();
+          }
+        });
+      }
+
+      // ---------- DARES ----------
+      const dareBanner = document.getElementById("dare-banner");
+      const darePromptEl = document.getElementById("dare-prompt");
+      const dareFromEl = document.getElementById("dare-from");
+      const darePtsEl = document.getElementById("dare-pts");
+      const dareTimerEl = document.getElementById("dare-timer");
+      const dareBarEl = document.getElementById("dare-bar-fill");
+      const dareActionsEl = document.getElementById("dare-actions");
+      const dareAcceptBtn = document.getElementById("dare-accept");
+      const dareDeclineBtn = document.getElementById("dare-decline");
+
+      function syncDareActions() {
+        if (!activeDare || !dareActionsEl) return;
+        const canAct =
+          config.canSend &&
+          (!perspective || perspective === config.me) &&
+          activeDare.proposed_by !== config.me;
+        dareActionsEl.hidden = !canAct;
+      }
+
+      function clearDare() {
+        activeDare = null;
+        clearInterval(dareTick);
+        dareTick = null;
+        if (dareBanner) dareBanner.hidden = true;
+      }
+
+      function showDare(dare) {
+        if (!dareBanner || !dare || dare.status !== "pending") { clearDare(); return; }
+        const skew = dare.server_now ? (Date.now() - Date.parse(dare.server_now)) : 0;
+        const deadline = Date.parse(dare.expires_at) + skew;
+        const totalMs = 30000;
+
+        if (deadline <= Date.now()) { clearDare(); return; }
+
+        activeDare = dare;
+        dareFromEl.textContent = dare.proposed_by;
+        darePtsEl.textContent = dare.reward_points;
+        darePromptEl.textContent = `"${dare.prompt}"`;
+
+        syncDareActions();
+        dareAcceptBtn.disabled = false;
+        dareDeclineBtn.disabled = false;
+        dareBanner.hidden = false;
+
+        clearInterval(dareTick);
+        function tick() {
+          const leftMs = deadline - Date.now();
+          if (leftMs <= 0) { clearDare(); return; }
+          const secs = Math.ceil(leftMs / 1000);
+          const pct = Math.max(0, Math.min(100, (leftMs / totalMs) * 100));
+          dareTimerEl.textContent = secs + "s";
+          dareTimerEl.classList.toggle("urgent", secs <= 7);
+          dareBarEl.style.width = pct + "%";
+          dareBarEl.style.backgroundColor = secs <= 7 ? "#ef4444" : "#059669";
+        }
+        tick();
+        dareTick = setInterval(tick, 100);
+      }
+
+      cmtChannel.subscribe("dare_created", (m) => showDare(m.data));
+      cmtChannel.subscribe("dare_resolved", (m) => {
+        if (activeDare && activeDare.id === m.data.id) clearDare();
+      });
+
+      if (!config.commentsOn) {
+        cmtChannel.attach().catch((e) => console.error(e));
+      }
+
+      fetch(`/api/dares/conversations/${convoId}/active/`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => { if (data && data.dare) showDare(data.dare); })
+        .catch(() => {});
+
+      if (dareAcceptBtn) {
+        dareAcceptBtn.addEventListener("click", async () => {
+          if (!activeDare) return;
+          const targetId = activeDare.id;
+          dareAcceptBtn.disabled = true;
+          dareDeclineBtn.disabled = true;
+          try {
+            const r = await fetch(`/api/dares/${targetId}/accept/`, {
+              method: "POST",
+              headers: { "X-CSRFToken": getCookie("csrftoken") },
+            });
+            if (r.ok) {
+              const data = await r.json();
+              clearDare();
+              if (data.message) addMessage(data.message);
+            } else {
+              clearDare();
+            }
+          } catch (_) {
+            dareAcceptBtn.disabled = false;
+            dareDeclineBtn.disabled = false;
+          }
+        });
+      }
+
+      if (dareDeclineBtn) {
+        dareDeclineBtn.addEventListener("click", async () => {
+          if (!activeDare) return;
+          const targetId = activeDare.id;
+          dareAcceptBtn.disabled = true;
+          dareDeclineBtn.disabled = true;
+          try {
+            await fetch(`/api/dares/${targetId}/decline/`, {
+              method: "POST",
+              headers: { "X-CSRFToken": getCookie("csrftoken") },
+            });
+          } finally {
+            clearDare();
           }
         });
       }
@@ -745,7 +969,6 @@
           return r.json();
         }
 
-        const cmtChannel = ably.channels.get("comments:" + convoId);
         cmtChannel.subscribe("comment", (m) => {
           if (cmtLoaded) addComment(m.data);
           else cmtBuffer.push(m.data);
@@ -762,14 +985,12 @@
           cmtLog.scrollTop = cmtLog.scrollHeight;
         })();
 
-        // catch up after a reconnect
         ably.connection.on("connected", async () => {
           if (!cmtLoaded) return;
           try { (await fetchComments("?after=" + cmtLastId)).forEach(addComment); }
           catch (e) { console.error(e); }
         });
 
-        // moderation: delete / block (buttons only exist for participants)
         cmtLog.addEventListener("click", async (e) => {
           const b = e.target.closest(".cmt-act");
           if (!b) return;
@@ -822,11 +1043,15 @@
               } else if (r.status === 429) {
                 cmtError.textContent = "Slow down a little.";
               } else if (r.status === 403) {
-                let msg = "Log in again to comment.";
-                try { msg = (await r.json()).detail || msg; } catch (_) {}
+                const fallback = "Log in again to comment.";
+                let msg = fallback;
+                try { msg = extractErrorMessage(await r.json(), fallback); } catch (_) {}
                 cmtError.textContent = msg;
               } else {
-                cmtError.textContent = "Couldn't send (error " + r.status + ").";
+                const fallback = "Couldn't send (error " + r.status + ").";
+                let msg = fallback;
+                try { msg = extractErrorMessage(await r.json(), fallback); } catch (_) {}
+                cmtError.textContent = msg;
               }
             } catch (err) {
               cmtError.textContent = "Network error.";

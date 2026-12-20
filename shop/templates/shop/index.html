@@ -1,0 +1,347 @@
+{% extends "chat_base.html" %}
+
+{% block title %}NoClip · Shop{% endblock %}
+
+{% block extra_head %}
+  <style>
+    .shop-wrap {
+      max-width: 960px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 2.25rem 2rem 3rem;
+      box-sizing: border-box;
+    }
+
+    .shop-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.75rem;
+      flex-wrap: wrap;
+    }
+    .shop-title {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .shop-sub {
+      margin: .3rem 0 0;
+      font-size: .82rem;
+      color: var(--text-muted);
+    }
+
+    .wallet-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: .6rem;
+      padding: .5rem .9rem;
+      background: #141414;
+      border: 1px solid #2b2b2b;
+      border-radius: 999px;
+      font-family: monospace;
+      font-size: .85rem;
+    }
+    .wallet-label {
+      font-size: .68rem;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--text-muted);
+    }
+    .wallet-val {
+      color: #6ee7b7;
+      font-weight: 700;
+    }
+
+    .shop-status {
+      min-height: 1.2em;
+      margin-bottom: 1rem;
+      font-size: .82rem;
+      color: #ff5555;
+    }
+    .shop-status.ok { color: #6ee7b7; }
+
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 1rem;
+    }
+
+    .item-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1rem;
+      transition: border-color .2s;
+    }
+    .item-card:hover { border-color: #3a3a3a; }
+    .item-card.equipped { border-color: #059669; }
+
+    .preview-stage {
+      background: #0d0d0d;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      padding: .9rem;
+      display: flex;
+      flex-direction: column;
+    }
+    .preview-bubble {
+      margin-left: auto;
+      max-width: 88%;
+      padding: .65rem .9rem;
+      border-radius: 15px;
+      border-bottom-right-radius: 4px;
+      color: #fff;
+      font-size: .88rem;
+      line-height: 1.35;
+      border: 1px solid transparent;
+    }
+    .preview-who {
+      font-size: .65rem;
+      opacity: .6;
+      font-weight: 600;
+      margin-bottom: .2rem;
+    }
+
+    .item-meta { display: flex; flex-direction: column; gap: .3rem; }
+    .item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+    }
+    .item-name {
+      font-size: .95rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .item-hex {
+      font-family: monospace;
+      font-size: .72rem;
+      color: var(--text-muted);
+    }
+    .item-desc {
+      font-size: .8rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .item-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+      padding-top: .75rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .item-price {
+      font-family: monospace;
+      font-size: .82rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .item-price.owned {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .shop-btn {
+      padding: .45rem .9rem;
+      border-radius: 6px;
+      font: inherit;
+      font-size: .78rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid #2e2e2e;
+      background: transparent;
+      color: var(--text);
+      transition: background .15s, border-color .15s, opacity .15s;
+    }
+    .shop-btn:hover:not(:disabled) { border-color: #5a5a5a; }
+    .shop-btn.buy {
+      background: #059669;
+      border-color: #059669;
+      color: #fff;
+    }
+    .shop-btn.buy:hover:not(:disabled) { background: #047857; }
+    .shop-btn.equipped {
+      border-color: #059669;
+      color: #6ee7b7;
+      cursor: default;
+    }
+    .shop-btn:disabled { opacity: .45; cursor: not-allowed; }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <div class="shop-wrap">
+    <div class="shop-head">
+      <div>
+        <h1 class="shop-title">Shop</h1>
+        <p class="shop-sub">Spend dare points on exclusive chat bubble colors.</p>
+      </div>
+      <div class="wallet-pill">
+        <span class="wallet-label">Balance</span>
+        <span class="wallet-val" id="wallet-balance">— pts</span>
+      </div>
+    </div>
+
+    <div id="shop-status" class="shop-status"></div>
+    <div id="shop-grid" class="shop-grid"></div>
+  </div>
+{% endblock %}
+
+{% block extra_body %}
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const gridEl = document.getElementById("shop-grid");
+      const balEl = document.getElementById("wallet-balance");
+      const statusEl = document.getElementById("shop-status");
+      const me = "{{ request.user.username|escapejs }}";
+
+      let state = { balance: 0, equipped_color: "#2a2a2a", items: [] };
+
+      function getCookie(name) {
+        const hit = document.cookie.split("; ").find((c) => c.startsWith(name + "="));
+        return hit ? decodeURIComponent(hit.split("=")[1]) : "";
+      }
+
+      function setStatus(msg, ok = false) {
+        statusEl.textContent = msg || "";
+        statusEl.classList.toggle("ok", ok);
+      }
+
+      function render() {
+        balEl.textContent = `${state.balance} pts`;
+        gridEl.innerHTML = "";
+
+        if (!state.items.length) {
+          gridEl.innerHTML = `<p style="color:var(--text-muted);font-size:.85rem;">No items available yet.</p>`;
+          return;
+        }
+
+        state.items.forEach((item) => {
+          const hex = (item.payload && item.payload.hex) || "#2a2a2a";
+          const card = document.createElement("div");
+          card.className = "item-card" + (item.equipped ? " equipped" : "");
+
+          // Live chat bubble preview
+          const stage = document.createElement("div");
+          stage.className = "preview-stage";
+          const bubble = document.createElement("div");
+          bubble.className = "preview-bubble";
+          bubble.style.background = hex;
+          bubble.style.borderColor = hex;
+          bubble.innerHTML = `
+            <div class="preview-who">${me} · now</div>
+            <div>Exclusive ${item.name} bubble</div>
+          `;
+          stage.appendChild(bubble);
+
+          // Meta
+          const meta = document.createElement("div");
+          meta.className = "item-meta";
+          meta.innerHTML = `
+            <div class="item-top">
+              <span class="item-name">${item.name}</span>
+              <span class="item-hex">${hex}</span>
+            </div>
+            <div class="item-desc">${item.description || ""}</div>
+          `;
+
+          // Footer (price + action button)
+          const foot = document.createElement("div");
+          foot.className = "item-foot";
+
+          const price = document.createElement("span");
+          price.className = "item-price" + (item.owned ? " owned" : "");
+          price.textContent = item.owned ? "Unlocked" : `${item.price} pts`;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "shop-btn";
+
+          if (item.equipped) {
+            btn.classList.add("equipped");
+            btn.textContent = "Equipped";
+            btn.disabled = true;
+          } else if (item.owned) {
+            btn.textContent = "Equip";
+            btn.addEventListener("click", () => equipItem(item, btn));
+          } else {
+            btn.classList.add("buy");
+            btn.textContent = `Unlock · ${item.price}`;
+            btn.disabled = state.balance < item.price;
+            btn.addEventListener("click", () => buyItem(item, btn));
+          }
+
+          foot.append(price, btn);
+          card.append(stage, meta, foot);
+          gridEl.appendChild(card);
+        });
+      }
+
+      async function loadCatalog() {
+        const r = await fetch("{% url 'shop-items' %}");
+        if (!r.ok) {
+          setStatus("Failed to load shop.");
+          return;
+        }
+        state = await r.json();
+        render();
+      }
+
+      async function buyItem(item, btn) {
+        btn.disabled = true;
+        setStatus("");
+        try {
+          const r = await fetch(`/shop/items/${item.id}/buy/`, {
+            method: "POST",
+            headers: { "X-CSRFToken": getCookie("csrftoken") },
+          });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) {
+            setStatus(data.detail || "Purchase failed.");
+            render();
+            return;
+          }
+          setStatus(`Unlocked and equipped ${item.name}!`, true);
+          await loadCatalog();
+        } catch (_) {
+          setStatus("Network error.");
+          render();
+        }
+      }
+
+      async function equipItem(item, btn) {
+        btn.disabled = true;
+        setStatus("");
+        try {
+          const r = await fetch(`/shop/items/${item.id}/equip/`, {
+            method: "POST",
+            headers: { "X-CSRFToken": getCookie("csrftoken") },
+          });
+          if (!r.ok) {
+            setStatus("Couldn't equip item.");
+            render();
+            return;
+          }
+          setStatus(`Equipped ${item.name}.`, true);
+          await loadCatalog();
+        } catch (_) {
+          setStatus("Network error.");
+          render();
+        }
+      }
+
+      loadCatalog();
+    });
+  </script>
+{% endblock %}

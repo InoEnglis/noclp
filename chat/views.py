@@ -15,14 +15,16 @@ from .models import Conversation, Message
 from .serializers import ConversationSerializer, MessageSerializer
 
 User = get_user_model()
-
+from dares.services import create_dare_from_comment
 from rest_framework.permissions import AllowAny, IsAuthenticated
-
+from core.utils.moderation import validate_no_bad_content
 from .models import Comment, UserBlock
 from .privacy import (
     commenter_blocked, comments_allowed, ensure_can_view,
     get_convo_or_404, is_participant, visible_to,
 )
+
+
 
 class SendThrottle(UserRateThrottle):
     scope = "send"
@@ -87,6 +89,8 @@ class MessageListCreate(APIView):
 
         serializer = MessageSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        
+        validate_no_bad_content(serializer.validated_data["body"])
 
         with transaction.atomic():
             try:
@@ -156,8 +160,12 @@ class CommentListCreate(APIView):
 
         serializer = CommentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        
+        validate_no_bad_content(serializer.validated_data["body"])
+         
         with transaction.atomic():
             comment = serializer.save(conversation=convo, author=request.user)
+            create_dare_from_comment(comment)
             payload = json.loads(JSONRenderer().render(CommentSerializer(comment).data))
             transaction.on_commit(
                 lambda: publish(f"comments:{convo.pk}", "comment", payload)

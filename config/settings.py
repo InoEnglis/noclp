@@ -35,6 +35,9 @@ INSTALLED_APPS = [
     "accounts",
     "chat",
     "core",
+    "dares",
+    "wallet",
+    "shop",
     
     "allauth",
     "allauth.account",
